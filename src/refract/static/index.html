@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Refract · 流量录制回放与响应对比验证</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f766e'/%3E%3Cpath d='M14 44 L32 14 L50 44' stroke='%23f8fafc' stroke-width='6' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M24 32 H40' stroke='%23fbbf24' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f4f6f8; --panel:#ffffff; --line:#dfe4ea; --line-soft:#eef1f4;
+  --text:#18222e; --muted:#64707d; --faint:#8b97a3;
+  --brand:#0f766e; --brand-dark:#0b5f59; --brand-soft:#e6f4f1;
+  --amber:#b45309; --amber-soft:#fef3c7; --red:#b91c1c; --red-soft:#fee2e2;
+  --green:#15803d; --green-soft:#dcfce7; --blue:#1d4ed8; --blue-soft:#dbeafe;
+  --slate:#334155; --slate-soft:#e2e8f0;
+  --mono:"JetBrains Mono","Cascadia Code",Consolas,"SFMono-Regular",monospace;
+  --radius:10px; --shadow:0 1px 2px rgba(15,23,42,.06),0 8px 24px -18px rgba(15,23,42,.35);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:14px/1.55 "Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+a{color:var(--brand)}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+code,pre,.mono{font-family:var(--mono)}
+pre{margin:0;white-space:pre-wrap;word-break:break-word}
+
+header.top{position:sticky;top:0;z-index:20;background:#0d1b22;color:#e6eef2;padding:0 22px;display:flex;align-items:center;gap:18px;height:58px;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.brand{display:flex;align-items:baseline;gap:10px;white-space:nowrap}
+.brand b{font-size:19px;letter-spacing:.5px}
+.brand span{font-size:12px;color:#9fb4bd}
+.top .spacer{flex:1}
+.token-box{display:flex;align-items:center;gap:8px}
+.token-box input{width:280px;max-width:34vw;background:#13272f;border:1px solid #28424d;color:#e6eef2;border-radius:8px;padding:7px 10px;font-family:var(--mono);font-size:12px}
+.token-box input::placeholder{color:#78909c}
+.top button{background:var(--brand);color:#fff;border:0;border-radius:8px;padding:7px 14px;font-weight:600}
+.top button:hover{background:var(--brand-dark)}
+.status{display:flex;align-items:center;gap:6px;font-size:12px;color:#a9bcc5;min-width:74px}
+.dot{width:8px;height:8px;border-radius:50%;background:#64748b}
+.dot.ok{background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.18)}
+.dot.err{background:#f87171;box-shadow:0 0 0 3px rgba(248,113,113,.18)}
+
+nav.tabs{display:flex;gap:4px;padding:10px 22px 0;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto}
+nav.tabs button{border:0;background:transparent;padding:9px 14px 10px;color:var(--muted);font-weight:600;border-bottom:2px solid transparent;white-space:nowrap}
+nav.tabs button:hover{color:var(--text)}
+nav.tabs button.active{color:var(--brand);border-bottom-color:var(--brand)}
+main{max-width:1280px;margin:0 auto;padding:18px 22px 60px}
+h1{font-size:20px;margin:0 0 4px}
+h2{font-size:15px;margin:0 0 10px}
+h3{font-size:13px;margin:14px 0 6px;color:var(--muted);text-transform:none;letter-spacing:.2px}
+.sub{color:var(--muted);font-size:12px;margin-bottom:14px}
+.row{display:flex;gap:14px;flex-wrap:wrap}
+.col{flex:1;min-width:280px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);margin-bottom:14px}
+.panel.tight{padding:12px 14px}
+.panel-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.panel-head h2{margin:0}
+.panel-head .spacer{flex:1}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:10px;margin-bottom:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;box-shadow:var(--shadow)}
+.card .k{font-size:11px;color:var(--muted);letter-spacing:.3px}
+.card .v{font-size:23px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.card .h{font-size:11px;color:var(--faint);margin-top:2px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+th{font-size:11px;color:var(--muted);font-weight:600;background:#fafbfc;border-bottom:1px solid var(--line);white-space:nowrap}
+tr.clickable:hover td{background:#f6faf9}
+td.fit,th.fit{white-space:nowrap;width:1%}
+.empty{color:var(--faint);padding:18px 6px;text-align:center;font-size:13px}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.3px;background:var(--slate-soft);color:var(--slate);white-space:nowrap}
+.badge.pass,.badge.match,.badge.completed,.badge.expected{background:var(--green-soft);color:var(--green)}
+.badge.fail,.badge.mismatch,.badge.error,.badge.bug{background:var(--red-soft);color:var(--red)}
+.badge.inconclusive,.badge.skipped,.badge.queued,.badge.running,.badge.cancelled,.badge.open,.badge.noise{background:var(--amber-soft);color:var(--amber)}
+.badge.info{background:var(--blue-soft);color:var(--blue)}
+button.btn{background:var(--brand);border:1px solid var(--brand);color:#fff;border-radius:8px;padding:7px 12px;font-weight:600}
+button.btn:hover{background:var(--brand-dark)}
+button.btn.ghost{background:#fff;color:var(--brand);border-color:#b9d9d4}
+button.btn.ghost:hover{background:var(--brand-soft)}
+button.btn.mini{padding:3px 9px;font-size:12px;border-radius:6px}
+button.btn.danger{background:#fff;color:var(--red);border-color:#f0b5b5}
+button.btn.danger:hover{background:var(--red-soft)}
+button.btn:disabled{opacity:.5;cursor:not-allowed}
+label.f{display:block;font-size:11px;color:var(--muted);margin-bottom:3px;font-weight:600}
+.field{margin-bottom:9px}
+input.i,select.i,textarea.i{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:#fff}
+input.i:focus,select.i:focus,textarea.i:focus{outline:2px solid #b7ddd7;border-color:var(--brand)}
+textarea.i{font-family:var(--mono);font-size:12px;min-height:86px;resize:vertical}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 12px}
+.hint{font-size:11px;color:var(--faint);margin-top:3px}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.toolbar input.i,.toolbar select.i{width:auto;min-width:130px}
+.kv{display:grid;grid-template-columns:140px 1fr;gap:4px 12px;font-size:12.5px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;word-break:break-word}
+.split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(300px,.9fr);gap:14px;align-items:start}
+@media(max-width:920px){.split{grid-template-columns:1fr}}
+.flow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-bottom:12px}
+.flow span.step{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-weight:600;color:var(--slate)}
+.flow span.arrow{color:var(--faint)}
+.verdict-banner{border-radius:var(--radius);padding:13px 16px;border:1px solid var(--line);display:flex;gap:14px;align-items:center;margin-bottom:12px;background:#fff}
+.verdict-banner.pass{border-color:#a7d8b4;background:#f0fbf3}
+.verdict-banner.fail{border-color:#efb1b1;background:#fef3f3}
+.verdict-banner.inconclusive{border-color:#efd08b;background:#fffaf0}
+.verdict-banner .v{font-size:21px;font-weight:800;letter-spacing:.4px}
+.verdict-banner .reasons{font-size:12px;color:var(--slate)}
+.diff-item{border:1px solid var(--line);border-left:3px solid #efb1b1;border-radius:8px;padding:8px 10px;margin-bottom:7px;background:#fff}
+.diff-item .path{font-family:var(--mono);font-size:12px;font-weight:700;color:#7f1d1d}
+.diff-item .vals{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:5px;font-size:12px}
+.diff-item .vals div{background:#f8fafc;border-radius:6px;padding:5px 7px;overflow:auto;max-height:120px}
+.diff-item .kind{font-size:10.5px;color:var(--muted);font-weight:700;letter-spacing:.4px;text-transform:uppercase}
+.chips{display:flex;gap:5px;flex-wrap:wrap}
+.chip{background:#f1f5f9;border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-size:11px;font-family:var(--mono)}
+.triage-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.triage-row input.i{flex:1;min-width:150px;padding:5px 8px;font-size:12px}
+.toast{position:fixed;right:18px;bottom:18px;z-index:50;max-width:440px;padding:10px 14px;border-radius:9px;background:#0d1b22;color:#e6eef2;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+.toast.show{opacity:1;transform:none}
+.toast.err{background:#7f1d1d}
+.muted{color:var(--muted)}
+.right{text-align:right}
+.nowrap{white-space:nowrap}
+.scroll{overflow-x:auto}
+.bar{height:6px;border-radius:3px;background:#edf1f4;overflow:hidden;min-width:80px}
+.bar i{display:block;height:100%;background:var(--brand)}
+.mt0{margin-top:0}.mb0{margin-bottom:0}
+details summary{cursor:pointer;color:var(--brand);font-size:12px;font-weight:600;margin:6px 0}
+.tag-line{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 8px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><b>Refract</b><span>流量录制回放 · 响应对比 · 发布门禁</span></div>
+  <div class="spacer"></div>
+  <div class="token-box">
+    <input id="token" type="password" placeholder="粘贴 API Key（data/refract.token）" autocomplete="off">
+    <button id="connectBtn" type="button">连接</button>
+  </div>
+  <div class="status"><span id="dot" class="dot"></span><span id="statusText">未连接</span></div>
+</header>
+<nav class="tabs" id="tabs">
+  <button data-tab="overview" class="active">概览</button>
+  <button data-tab="cases">流量案例</button>
+  <button data-tab="targets">回放目标</button>
+  <button data-tab="policies">对比策略</button>
+  <button data-tab="runs">回放运行</button>
+  <button data-tab="audit">审计日志</button>
+  <button data-tab="verify">完整性巡检</button>
+</nav>
+<main id="view"><div class="empty">加载中…</div></main>
+<div id="toast" class="toast"></div>
+<script>
+"use strict";
+const S = {
+  token: localStorage.getItem("refract_token") || "",
+  tab: "overview",
+  runId: null,
+  caseId: null,
+  runFilter: "",
+  timer: null,
+  targets: [],
+  policies: [],
+  runs: [],
+  cases: [],
+};
+const $ = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+
+function esc(v) {
+  return String(v == null ? "" : v).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+function fmtTime(ts) {
+  if (ts == null) return "—";
+  const d = new Date(Number(ts) * 1000);
+  if (isNaN(d.getTime())) return String(ts);
+  const p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+}
+function fmtMs(v) { return v == null ? "—" : (Math.round(Number(v) * 100) / 100) + " ms"; }
+function pct(v) { return (Number(v) * 100).toFixed(1) + "%"; }
+function shortSha(v) { return v ? String(v).slice(0, 12) : "—"; }
+function bytes(n) {
+  if (n == null) return "—";
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return (n / 1024).toFixed(1) + " KiB";
+  return (n / 1048576).toFixed(2) + " MiB";
+}
+function badge(text, cls) { return `<span class="badge ${esc(cls || text)}">${esc(text)}</span>`; }
+function verdictBadge(v) { return v ? badge(v, v) : '<span class="muted">—</span>'; }
+function toast(msg, isErr) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.className = "toast show" + (isErr ? " err" : "");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => { el.className = "toast"; }, 3200);
+}
+function setConnected(ok, text) {
+  $("#dot").className = "dot " + (ok ? "ok" : "err");
+  $("#statusText").textContent = text || (ok ? "已连接" : "连接失败");
+}
+async function api(path, opts) {
+  opts = opts || {};
+  const headers = Object.assign({ "Accept": "application/json" }, opts.headers || {});
+  if (S.token) headers["Authorization"] = "Bearer " + S.token;
+  let body = opts.body;
+  if (body !== undefined && typeof body !== "string") {
+    headers["Content-Type"] = "application/json";
+    body = JSON.stringify(body);
+  }
+  const res = await fetch(path, { method: opts.method || "GET", headers, body });
+  let data = null;
+  const text = await res.text();
+  try { data = text ? JSON.parse(text) : null; } catch (e) { data = { raw: text }; }
+  if (!res.ok) {
+    const msg = (data && (data.error || data.message)) ? `${data.error || "error"}: ${data.message || ""}` : `HTTP ${res.status}`;
+    const err = new Error(msg);
+    err.status = res.status;
+    err.data = data;
+    throw err;
+  }
+  return data;
+}
+
+/* ------------------------------------------------------------------ */
+/* 路由与刷新                                                          */
+/* ------------------------------------------------------------------ */
+function parseHash() {
+  const h = location.hash.replace(/^#/, "");
+  if (!h) return;
+  const parts = h.split("/");
+  if (parts[0] === "runs" && parts[1]) { S.tab = "runs"; S.runId = decodeURIComponent(parts[1]); }
+  else if (parts[0] === "cases" && parts[1]) { S.tab = "cases"; S.caseId = decodeURIComponent(parts[1]); }
+  else if (parts[0] === "verify") { S.tab = "cases"; S.tab = "verify"; }
+  else if (["overview", "cases", "targets", "policies", "runs", "audit", "verify"].includes(parts[0])) {
+    S.tab = parts[0];
+    if (parts[0] !== "runs") S.runId = null;
+    if (parts[0] !== "cases") S.caseId = null;
+  }
+}
+function setHash(h) {
+  if (location.hash.replace(/^#/, "") !== h) history.replaceState(null, "", "#" + h);
+}
+async function loadTab(tab) {
+  S.tab = tab;
+  $$("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+  clearTimeout(S.timer);
+  if (!S.token) { $("#view").innerHTML = `<div class="panel"><h2>需要 API Key</h2><div class="sub">在右上角粘贴密钥后点击「连接」。首次启动时密钥写入 <code>data/refract.token</code>；演示种子密钥在 <code>data/demo_tokens.json</code>（admin 拥有全部作用域）。</div></div>`; return; }
+  try {
+    if (tab === "overview") await renderOverview();
+    else if (tab === "cases") await renderCases();
+    else if (tab === "targets") await renderTargets();
+    else if (tab === "policies") await renderPolicies();
+    else if (tab === "runs") { if (S.runId) await renderRunDetail(S.runId); else await renderRuns(); }
+    else if (tab === "audit") await renderAudit();
+    else if (tab === "verify") await renderVerify();
+  } catch (e) {
+    setConnected(false, e.status === 401 ? "密钥无效" : "请求失败");
+    $("#view").innerHTML = `<div class="panel"><h2>加载失败</h2><div class="sub">${esc(e.message)}</div></div>`;
+  }
+}
+function scheduleRefresh(ms) {
+  clearTimeout(S.timer);
+  if (S.tab === "runs") S.timer = setTimeout(() => loadTab("runs"), ms || 1200);
+}
+
+/* ------------------------------------------------------------------ */
+/* 概览                                                                */
+/* ------------------------------------------------------------------ */
+async function renderOverview() {
+  const d = await api("/api/v1/overview");
+  setConnected(true, "已连接");
+  const byStatus = d.runs.by_status || {};
+  const byVerdict = d.runs.by_verdict || {};
+  const results = d.results || {};
+  const cfg = d.config || {};
+  const sources = Object.entries(byStatus).map(([k, v]) => `${badge(k, k)} ${esc(v)}`).join(" ") || '<span class="muted">暂无运行</span>';
+  const verdicts = Object.entries(byVerdict).map(([k, v]) => `${verdictBadge(k)} ${esc(v)}`).join(" ") || '<span class="muted">暂无门禁结论</span>';
+  const resChips = Object.entries(results).map(([k, v]) => `${badge(k, k)} ${esc(v)}`).join(" ") || '<span class="muted">暂无结果</span>';
+  $("#view").innerHTML = `
+    <h1>控制面概览</h1>
+    <div class="sub">录制流量经不可逆脱敏落库为不可变案例；回放运行在创建时钉住策略摘要与目标快照，差异按指纹聚类，人工判定后由门禁给出 fail-closed 结论。</div>
+    <div class="flow">
+      <span class="step">录制摄入</span><span class="arrow">→</span>
+      <span class="step">不可逆脱敏 + 内容寻址去重</span><span class="arrow">→</span>
+      <span class="step">不可变案例</span><span class="arrow">→</span>
+      <span class="step">钉住策略/目标快照</span><span class="arrow">→</span>
+      <span class="step">租约队列回放</span><span class="arrow">→</span>
+      <span class="step">结构化 Diff + 聚类</span><span class="arrow">→</span>
+      <span class="step">人工判定 / 策略提升</span><span class="arrow">→</span>
+      <span class="step">发布门禁</span>
+    </div>
+    <div class="cards">
+      <div class="card"><div class="k">案例</div><div class="v">${esc(d.cases)}</div><div class="h">${esc(d.sources)} 个来源 · ${esc(d.ingest_batches)} 个批次</div></div>
+      <div class="card"><div class="k">回放运行</div><div class="v">${esc(d.runs.total)}</div><div class="h">进行中 ${esc(d.runs.active)}</div></div>
+      <div class="card"><div class="k">差异聚类</div><div class="v">${esc(d.clusters.total)}</div><div class="h">待判定（open）${esc(d.clusters.open)}</div></div>
+      <div class="card"><div class="k">内容块</div><div class="v">${esc(d.blobs.count)}</div><div class="h">原始 ${bytes(d.blobs.raw_bytes)} → 存储 ${bytes(d.blobs.stored_bytes)}${d.blobs.ratio ? "（" + pct(d.blobs.ratio) + "）" : ""}</div></div>
+      <div class="card"><div class="k">回放作业</div><div class="v">${esc(d.jobs.total)}</div><div class="h">queued ${esc(d.jobs.queued)} · leased ${esc(d.jobs.leased)}</div></div>
+      <div class="card"><div class="k">审计日志</div><div class="v">${esc(d.audit.entries)}</div><div class="h">哈希链只追加</div></div>
+    </div>
+    <div class="row">
+      <div class="col panel">
+        <h2>运行状态与门禁结论</h2>
+        <div class="tag-line">${sources}</div>
+        <div class="tag-line">${verdicts}</div>
+        <h3>对比结果分布</h3>
+        <div class="tag-line">${resChips}</div>
+        <h3>聚类人工判定</h3>
+        <div class="tag-line">${Object.entries(d.clusters.triage || {}).map(([k, v]) => `${badge(k, k)} ${esc(v)}`).join(" ") || '<span class="muted">暂无判定</span>'}</div>
+      </div>
+      <div class="col panel">
+        <h2>当前配置</h2>
+        <dl class="kv">
+          <dt>回放目标白名单</dt><dd class="mono">${esc((cfg.allowed_target_hosts || []).join(", "))}</dd>
+          <dt>后台工人线程</dt><dd>${esc(cfg.worker_threads)}</dd>
+          <dt>单运行案例上限</dt><dd>${esc(cfg.max_cases_per_run)}</dd>
+          <dt>单批摄入上限</dt><dd>${esc(cfg.max_cases_per_batch)}</dd>
+          <dt>响应体上限</dt><dd>${bytes(cfg.max_response_bytes)}</dd>
+          <dt>默认超时</dt><dd>${esc(cfg.default_timeout_ms)} ms</dd>
+          <dt>租约时长</dt><dd>${esc(cfg.lease_seconds)} s</dd>
+          <dt>脱敏版本</dt><dd>v${esc(cfg.redaction_version)}</dd>
+          <dt>目标 / 策略</dt><dd>${esc(d.targets)} 个目标 · ${esc(d.policies)} 个策略（${esc(d.policy_versions)} 个版本）</dd>
+          <dt>API Key</dt><dd>${esc(d.keys)} 个启用</dd>
+        </dl>
+      </div>
+    </div>`;
+}
+
+/* ------------------------------------------------------------------ */
+/* 案例                                                                */
+/* ------------------------------------------------------------------ */
+async function renderCases() {
+  const params = new URLSearchParams();
+  const src = ($("#fSource") || {}).value || "";
+  const method = ($("#fMethod") || {}).value || "";
+  const prefix = ($("#fPrefix") || {}).value || "";
+  if (src) params.set("source", src);
+  if (method) params.set("method", method);
+  if (prefix) params.set("path_prefix", prefix);
+  params.set("limit", "100");
+  const d = await api("/api/v1/cases?" + params.toString());
+  setConnected(true, "已连接");
+  S.cases = d.items;
+  let detailHtml = '<div class="empty">点击左侧案例查看脱敏后的请求与基线响应预览</div>';
+  if (S.caseId) {
+    try {
+      const c = await api("/api/v1/cases/" + encodeURIComponent(S.caseId));
+      detailHtml = `
+        <div class="panel-head"><h2 class="mono">${esc(c.case_key)}</h2><div class="spacer"></div>${badge(c.method, "info")}</div>
+        <dl class="kv">
+          <dt>案例 ID</dt><dd class="mono">${esc(c.id)}</dd>
+          <dt>来源</dt><dd>${esc(c.source)}</dd>
+          <dt>路径</dt><dd class="mono">${esc(c.path)}${c.query ? "?" + esc(c.query) : ""}</dd>
+          <dt>基线状态</dt><dd>${esc(c.baseline_status)} · ${esc(c.baseline_content_type || "—")}</dd>
+          <dt>案例摘要 sha256</dt><dd class="mono">${esc(c.case_sha)}</dd>
+          <dt>脱敏版本</dt><dd>v${esc(c.redaction_version)}</dd>
+          <dt>请求体长度</dt><dd>${esc(c.request_body_len)} B</dd>
+        </dl>
+        <h3>请求头（仅保留可回放白名单）</h3>
+        <pre class="mono" style="font-size:12px">${esc(JSON.stringify(c.request_headers, null, 2))}</pre>
+        <h3>请求体预览${c.request_body_truncated ? "（已截断）" : ""}</h3>
+        <pre class="mono" style="font-size:12px">${esc(c.request_body_preview || "（空）")}</pre>
+        <h3>基线响应头</h3>
+        <pre class="mono" style="font-size:12px">${esc(JSON.stringify(c.baseline_headers, null, 2))}</pre>
+        <h3>基线响应体预览${c.baseline_body_truncated ? "（已截断）" : ""}</h3>
+        <pre class="mono" style="font-size:12px">${esc(c.baseline_body_preview || "（空）")}</pre>`;
+    } catch (e) {
+      detailHtml = `<div class="empty">案例读取失败：${esc(e.message)}</div>`;
+    }
+  }
+  const rows = d.items.map(c => `
+    <tr class="clickable" onclick="openCase('${esc(c.id)}')">
+      <td class="mono">${esc(c.case_key)}<div class="muted" style="font-size:11px">${esc(c.source)}</div></td>
+      <td class="fit">${badge(c.method, "info")}</td>
+      <td class="mono">${esc(c.path)}${c.query ? "?" + esc(c.query) : ""}</td>
+      <td class="fit">${esc(c.baseline_status)}</td>
+      <td class="fit">${esc(c.baseline_body_len)} B</td>
+      <td class="mono muted">${shortSha(c.case_sha)}</td>
+    </tr>`).join("");
+  $("#view").innerHTML = `
+    <h1>流量案例</h1>
+    <div class="sub">共 ${esc(d.total)} 条案例。摄入时即完成不可逆脱敏（字段掩码 + 邮箱/手机/卡号/身份证/令牌正则），请求头只保留 accept 与 content-type，响应头只保留版本/缓存/内容类型等白名单。案例内容不可变，同键异内容返回 409。</div>
+    <div class="panel tight">
+      <div class="toolbar">
+        <input id="fSource" class="i" placeholder="来源 source" value="${esc(src)}">
+        <select id="fMethod" class="i"><option value="">全部方法</option>${["GET","POST","PUT","PATCH","DELETE"].map(m => `<option ${m === method ? "selected" : ""}>${m}</option>`).join("")}</select>
+        <input id="fPrefix" class="i" placeholder="路径前缀 /api/" value="${esc(prefix)}">
+        <button class="btn" onclick="renderCases()">筛选</button>
+        <span class="spacer" style="flex:1"></span>
+        <button class="btn ghost mini" onclick="toggleIngest()">摄入新批次</button>
+      </div>
+      <div id="ingestBox" style="display:none">
+        <label class="f">POST /api/v1/cases/ingest（严格模型：batch_id / source / cases[]，response.body 为字符串）</label>
+        <textarea id="ingestBody" class="i" style="min-height:120px">${esc(JSON.stringify({
+          batch_id: "console-demo-1", source: "catalog-api",
+          cases: [{
+            case_key: "console-health", method: "GET", path: "/api/catalog/products", query: "",
+            headers: { accept: "application/json", authorization: "Bearer secret-token" },
+            body: null,
+            response: { status: 200, headers: { "content-type": "application/json", "set-cookie": "sid=x" },
+              body: JSON.stringify({ items: [{ id: "sku-1001", name: "机械键盘", price: 399 }], total: 1, page: 1 }) }
+          }]
+        }, null, 2))}</textarea>
+        <div style="margin-top:6px;display:flex;gap:8px;align-items:center">
+          <button class="btn" onclick="doIngest()">提交摄入</button>
+          <span class="hint">提交后可在列表中看到刚摄入的案例（授权头与 Set-Cookie 已被剥离）。</span>
+        </div>
+      </div>
+    </div>
+    <div class="split">
+      <div class="panel scroll">
+        <table>
+          <thead><tr><th>案例</th><th class="fit">方法</th><th>路径</th><th class="fit">状态</th><th class="fit">基线大小</th><th class="fit">摘要</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="6"><div class="empty">没有匹配的案例</div></td></tr>'}</tbody>
+        </table>
+      </div>
+      <div class="panel" id="caseDetail">${detailHtml}</div>
+    </div>`;
+  if (src) { /* keep filter inputs */ }
+}
+function openCase(id) {
+  S.caseId = id;
+  setHash("cases/" + encodeURIComponent(id));
+  renderCases();
+}
+function toggleIngest() {
+  const box = $("#ingestBox");
+  box.style.display = box.style.display === "none" ? "block" : "none";
+}
+async function doIngest() {
+  let body;
+  try { body = JSON.parse($("#ingestBody").value); } catch (e) { toast("JSON 解析失败：" + e.message, true); return; }
+  try {
+    const r = await api("/api/v1/cases/ingest", { method: "POST", body });
+    toast(`摄入完成：新增 ${r.accepted}，重复 ${r.duplicates}，批次 ${r.batch_id}`);
+    S.caseId = r.case_ids && r.case_ids[0] ? r.case_ids[0] : S.caseId;
+    await renderCases();
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ------------------------------------------------------------------ */
+/* 目标                                                                */
+/* ------------------------------------------------------------------ */
+async function renderTargets() {
+  const [d, cfg] = await Promise.all([api("/api/v1/targets"), api("/api/v1/overview")]);
+  setConnected(true, "已连接");
+  S.targets = d.items;
+  const rows = d.items.map(t => `
+    <tr>
+      <td><b>${esc(t.name)}</b><div class="muted" style="font-size:11.5px">${esc(t.description || "")}</div></td>
+      <td class="mono">${esc(t.base_url)}</td>
+      <td>${(t.header_names || []).map(h => `<span class="chip">${esc(h)}</span>`).join(" ") || '<span class="muted">无自定义头</span>'}</td>
+      <td class="fit">${badge(t.allow_mutating ? "允许写" : "只读", t.allow_mutating ? "inconclusive" : "match")}</td>
+      <td class="fit">v${esc(t.version)}</td>
+      <td class="fit nowrap">
+        <button class="btn ghost mini" onclick="probeTarget('${esc(t.id)}')">探测</button>
+      </td>
+    </tr>`).join("");
+  $("#view").innerHTML = `
+    <h1>回放目标</h1>
+    <div class="sub">目标 = 候选版本的可达基址 + 固定请求头。出站回放默认仅允许回环主机（${esc((cfg.config.allowed_target_hosts || []).join(", "))}），拒绝 URL 内嵌凭据、查询串、路径穿越与非常规端口路径；目标头禁止覆盖 Host / Content-Length 等传输头。</div>
+    <div class="split">
+      <div class="panel scroll">
+        <h2>已注册目标</h2>
+        <table>
+          <thead><tr><th>名称</th><th>基址</th><th>自定义头（仅名称）</th><th class="fit">写保护</th><th class="fit">版本</th><th class="fit">操作</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="6"><div class="empty">暂无目标</div></td></tr>'}</tbody>
+        </table>
+        <div id="probeOut" class="hint" style="margin-top:8px"></div>
+      </div>
+      <div class="panel">
+        <h2>注册新目标</h2>
+        <div class="field"><label class="f">名称</label><input id="tName" class="i" placeholder="catalog-v2"></div>
+        <div class="field"><label class="f">base_url</label><input id="tUrl" class="i" placeholder="http://127.0.0.1:8080/demo/upstream/v2"></div>
+        <div class="field"><label class="f">固定请求头（JSON 对象）</label><input id="tHeaders" class="i mono" value="{}"></div>
+        <div class="field"><label class="f">说明</label><input id="tDesc" class="i" placeholder="候选版本说明"></div>
+        <div class="field"><label class="f"><input id="tMut" type="checkbox"> allow_mutating（允许对非安全方法回放）</label></div>
+        <button class="btn" onclick="createTarget()">创建目标</button>
+        <div class="hint" style="margin-top:8px">写保护默认关闭；回放 POST/PUT/PATCH/DELETE 还需在运行 options 中显式 allow_unsafe_methods=true。</div>
+      </div>
+    </div>`;
+}
+async function createTarget() {
+  let headers;
+  try { headers = JSON.parse($("#tHeaders").value || "{}"); } catch (e) { toast("请求头 JSON 解析失败", true); return; }
+  try {
+    const r = await api("/api/v1/targets", { method: "POST", body: {
+      name: $("#tName").value.trim(), base_url: $("#tUrl").value.trim(),
+      headers, allow_mutating: $("#tMut").checked, description: $("#tDesc").value.trim(),
+    }});
+    toast("已创建目标 " + r.target.name);
+    await renderTargets();
+  } catch (e) { toast(e.message, true); }
+}
+async function probeTarget(id) {
+  try {
+    const r = await api(`/api/v1/targets/${encodeURIComponent(id)}/probe`, { method: "POST", body: { path: "/" } });
+    $("#probeOut").textContent = r.ok ? `探测成功：状态 ${r.status}，耗时 ${fmtMs(r.elapsed_ms)}` : `探测失败：${r.error_kind} ${r.message || ""}`;
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ------------------------------------------------------------------ */
+/* 策略                                                                */
+/* ------------------------------------------------------------------ */
+const DEFAULT_SPEC = {
+  status_match: "exact",
+  header_allowlist: ["content-type", "x-version"],
+  body: {
+    mode: "auto",
+    ignore_paths: [],
+    unordered_paths: [],
+    keyed_paths: {},
+    numeric_tolerance: { abs: 0, rel: 0 },
+    string: { ignore_whitespace: false, ignore_case: false },
+    treat_missing_as_null: false,
+    max_diffs: 20
+  }
+};
+async function renderPolicies() {
+  const d = await api("/api/v1/policies");
+  setConnected(true, "已连接");
+  S.policies = d.items;
+  const rows = d.items.map(p => `
+    <tr class="clickable" onclick="showPolicy('${esc(p.id)}')">
+      <td><b>${esc(p.name)}</b><div class="muted" style="font-size:11.5px">${esc(p.description || "")}</div></td>
+      <td class="fit">v${esc(p.latest_version)}</td>
+      <td class="mono muted">${shortSha(p.latest_spec_sha)}</td>
+      <td class="fit">${fmtTime(p.latest_created_at)}</td>
+    </tr>`).join("");
+  $("#view").innerHTML = `
+    <h1>对比策略</h1>
+    <div class="sub">策略版本只追加不可变；运行在创建时钉住 <code>policy_id@version</code> 与 spec 摘要，作业执行前会重新校验摘要，防止运行期篡改。字段说明：<code>status_match</code> 取 exact/class；<code>header_allowlist</code> 只能使用录制白名单里的头；<code>body.ignore_paths</code> 支持 <code>$</code>、<code>.a</code>、<code>["x y"]</code>、<code>[*]</code>、<code>[0]</code>。</div>
+    <div class="split">
+      <div class="panel scroll">
+        <h2>策略列表</h2>
+        <table>
+          <thead><tr><th>名称</th><th class="fit">最新版本</th><th class="fit">spec 摘要</th><th class="fit">更新时间</th></tr></thead>
+          <tbody>${rows || '<tr><td colspan="4"><div class="empty">暂无策略</div></td></tr>'}</tbody>
+        </table>
+        <div id="policyDetail" style="margin-top:14px"><div class="empty">点击策略查看版本与规范化 spec</div></div>
+      </div>
+      <div class="panel">
+        <h2>新建策略</h2>
+        <div class="field"><label class="f">名称</label><input id="pName" class="i" placeholder="catalog-tolerant"></div>
+        <div class="field"><label class="f">说明</label><input id="pDesc" class="i" placeholder="策略用途"></div>
+        <div class="field"><label class="f">spec（JSON）</label><textarea id="pSpec" class="i" style="min-height:210px">${esc(JSON.stringify(DEFAULT_SPEC, null, 2))}</textarea></div>
+        <button class="btn" onclick="createPolicy()">创建策略 v1</button>
+        <div class="hint" style="margin-top:8px">未知字段、越界阈值或非法路径会直接返回 422 invalid_policy（fail-closed）。</div>
+      </div>
+    </div>`;
+}
+async function createPolicy() {
+  let spec;
+  try { spec = JSON.parse($("#pSpec").value); } catch (e) { toast("spec JSON 解析失败", true); return; }
+  try {
+    const r = await api("/api/v1/policies", { method: "POST", body: {
+      name: $("#pName").value.trim(), description: $("#pDesc").value.trim(), spec,
+    }});
+    toast("已创建策略 " + r.policy.name + " v1");
+    await renderPolicies();
+    await showPolicy(r.policy.id);
+  } catch (e) { toast(e.message, true); }
+}
+async function showPolicy(id) {
+  const d = await api("/api/v1/policies/" + encodeURIComponent(id));
+  const p = d.policy;
+  const versions = d.versions.slice().reverse().map(v => `
+    <tr>
+      <td class="fit">v${esc(v.version)}${v.parent_version ? ` <span class="muted">← v${esc(v.parent_version)}</span>` : ""}</td>
+      <td class="mono muted">${shortSha(v.spec_sha)}</td>
+      <td>${esc(v.note || "")}</td>
+      <td class="fit">${fmtTime(v.created_at)}</td>
+    </tr>`).join("");
+  $("#policyDetail").innerHTML = `
+    <h2>${esc(p.name)} <span class="muted" style="font-weight:400">最新 v${esc(p.latest_version)}</span></h2>
+    <div class="muted" style="font-size:12px;margin-bottom:6px">${esc(p.description || "")}</div>
+    <table>
+      <thead><tr><th class="fit">版本</th><th class="fit">spec 摘要</th><th>备注</th><th class="fit">创建时间</th></tr></thead>
+      <tbody>${versions}</tbody>
+    </table>
+    <h3>最新版本规范化 spec</h3>
+    <pre class="mono" style="font-size:12px;background:#f8fafc;border:1px solid var(--line-soft);border-radius:8px;padding:10px">${esc(JSON.stringify(d.latest.spec, null, 2))}</pre>
+    <details>
+      <summary>追加新版本（parent_version = ${esc(p.latest_version)}）</summary>
+      <textarea id="vSpec" class="i" style="min-height:150px">${esc(JSON.stringify(d.latest.spec, null, 2))}</textarea>
+      <div class="field" style="margin-top:6px"><input id="vNote" class="i" placeholder="变更说明 note"></div>
+      <button class="btn" onclick="addPolicyVersion('${esc(p.id)}', ${Number(p.latest_version)})">提交新版本</button>
+      <div class="hint" style="margin-top:5px">与最新版本 spec 相同会返回 409 policy_no_change；parent_version 落后会返回 409 policy_version_conflict。</div>
+    </details>`;
+}
+async function addPolicyVersion(id, latest) {
+  let spec;
+  try { spec = JSON.parse($("#vSpec").value); } catch (e) { toast("spec JSON 解析失败", true); return; }
+  try {
+    const r = await api(`/api/v1/policies/${encodeURIComponent(id)}/versions`, { method: "POST", body: {
+      spec, parent_version: latest, note: $("#vNote").value.trim(),
+    }});
+    toast("已创建策略版本 v" + r.version.version);
+    await renderPolicies();
+    await showPolicy(id);
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ------------------------------------------------------------------ */
+/* 运行列表与创建                                                      */
+/* ------------------------------------------------------------------ */
+async function renderRuns() {
+  const [d, targets, policies, cases] = await Promise.all([
+    api("/api/v1/runs?limit=100"), api("/api/v1/targets"), api("/api/v1/policies"), api("/api/v1/cases?limit=200"),
+  ]);
+  setConnected(true, "已连接");
+  S.targets = targets.items; S.policies = policies.items; S.cases = cases.items;
+  const rows = d.items.map(r => `
+    <tr class="clickable" onclick="openRun('${esc(r.id)}')">
+      <td><b>${esc(r.name)}</b><div class="mono muted" style="font-size:11px">${esc(r.id)}</div></td>
+      <td class="fit">${badge(r.status, r.status)}</td>
+      <td class="fit">${verdictBadge(r.verdict)}</td>
+      <td class="fit">${esc(r.counts.matched)} / ${esc(r.counts.mismatched)} / ${esc(r.counts.error)} / ${esc(r.counts.skipped)}</td>
+      <td class="fit">${esc(r.case_count)}</td>
+      <td class="fit">${esc(r.baseline_mode === "target" ? "实时双目标" : "录制基线")}</td>
+      <td class="fit">${esc(r.clusters.open)} / ${esc(r.clusters.total)}</td>
+      <td class="fit">${fmtTime(r.created_at)}</td>
+    </tr>`).join("");
+  const tOpts = S.targets.map(t => `<option value="${esc(t.id)}">${esc(t.name)} · ${esc(t.base_url)}</option>`).join("");
+  const pOpts = S.policies.map(p => `<option value="${esc(p.id)}" data-v="${esc(p.latest_version)}">${esc(p.name)}（最新 v${esc(p.latest_version)}）</option>`).join("");
+  const cOpts = S.cases.map(c => `<option value="${esc(c.id)}">${esc(c.source)}/${esc(c.case_key)} ${esc(c.method)} ${esc(c.path)}</option>`).join("");
+  $("#view").innerHTML = `
+    <h1>回放运行</h1>
+    <div class="sub">运行创建为 202 queued，由后台工人以租约（45s）+ 围栏令牌消费；候选侧连续错误达到阈值会打开熔断并跳过剩余作业（门禁 fail-closed 为 inconclusive）。绿色=匹配，红色=差异/错误。</div>
+    <div class="panel scroll">
+      <table>
+        <thead><tr><th>运行</th><th class="fit">状态</th><th class="fit">门禁</th><th class="fit">匹配/差异/错误/跳过</th><th class="fit">案例数</th><th class="fit">基线模式</th><th class="fit">待判定聚类</th><th class="fit">创建时间</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="8"><div class="empty">暂无运行</div></td></tr>'}</tbody>
+      </table>
+    </div>
+    <div class="panel">
+      <h2>创建回放运行</h2>
+      <div class="form-grid">
+        <div class="field"><label class="f">运行名称</label><input id="rName" class="i" placeholder="catalog-v2-regression"></div>
+        <div class="field"><label class="f">候选目标 candidate</label><select id="rCand" class="i">${tOpts || '<option value="">（请先创建目标）</option>'}</select></div>
+        <div class="field"><label class="f">基线模式 baseline_mode</label><select id="rMode" class="i" onchange="toggleBaseTarget()"><option value="recorded">recorded（用录制基线）</option><option value="target">target（实时双目标对比）</option></select></div>
+        <div class="field" id="baseTargetField" style="display:none"><label class="f">基线目标 baseline_target</label><select id="rBase" class="i">${tOpts || '<option value="">（请先创建目标）</option>'}</select></div>
+        <div class="field"><label class="f">策略</label><select id="rPolicy" class="i">${pOpts || '<option value="">（请先创建策略）</option>'}</select></div>
+        <div class="field"><label class="f">策略版本（留空用最新）</label><input id="rPv" class="i" type="number" min="1" placeholder="latest"></div>
+        <div class="field"><label class="f">门禁：max_mismatch_ratio</label><input id="gMis" class="i" value="0.0"></div>
+        <div class="field"><label class="f">门禁：max_error_ratio</label><input id="gErr" class="i" value="0.0"></div>
+        <div class="field"><label class="f">门禁：min_coverage</label><input id="gCov" class="i" value="1.0"></div>
+        <div class="field"><label class="f">超时 timeout_ms</label><input id="oTimeout" class="i" value="2000"></div>
+        <div class="field"><label class="f">重试 retries</label><input id="oRetries" class="i" value="0"></div>
+        <div class="field"><label class="f">限速 rate_limit_rps（0=不限）</label><input id="oRps" class="i" value="0"></div>
+      </div>
+      <div class="row">
+        <div class="col">
+          <label class="f">案例选择：勾选具体案例（可多选，不选则改用下方筛选）</label>
+          <select id="rCases" class="i" multiple size="6" style="width:100%">${cOpts}</select>
+          <div class="hint">按住 Ctrl / Shift 多选。留空时使用「筛选」：按来源与路径前缀选择。</div>
+        </div>
+        <div class="col">
+          <div class="form-grid">
+            <div class="field"><label class="f">筛选 source</label><input id="fRunSource" class="i" placeholder="catalog-api"></div>
+            <div class="field"><label class="f">筛选 path_prefix</label><input id="fRunPrefix" class="i" placeholder="/api/catalog"></div>
+            <div class="field"><label class="f">筛选 limit</label><input id="fRunLimit" class="i" placeholder="500"></div>
+          </div>
+          <div class="field"><label class="f"><input id="oUnsafe" type="checkbox"> 允许非安全方法（还需目标 allow_mutating）</label></div>
+          <button class="btn" onclick="createRun()">创建并排队回放</button>
+        </div>
+      </div>
+    </div>`;
+}
+function toggleBaseTarget() {
+  $("#baseTargetField").style.display = $("#rMode").value === "target" ? "block" : "none";
+}
+async function createRun() {
+  const cand = $("#rCand").value, pol = $("#rPolicy").value;
+  if (!cand || !pol) { toast("需要先选择候选目标与策略", true); return; }
+  const pvRaw = $("#rPv").value.trim();
+  const policyVersion = pvRaw ? Number(pvRaw) : Number(($("#rPolicy").selectedOptions[0].dataset.v || "1"));
+  const gate = {},
+    gm = parseFloat($("#gMis").value), ge = parseFloat($("#gErr").value), gc = parseFloat($("#gCov").value);
+  if (!isNaN(gm)) gate.max_mismatch_ratio = gm;
+  if (!isNaN(ge)) gate.max_error_ratio = ge;
+  if (!isNaN(gc)) gate.min_coverage = gc;
+  const options = {};
+  const to = parseInt($("#oTimeout").value, 10), rt = parseInt($("#oRetries").value, 10), rps = parseFloat($("#oRps").value);
+  if (!isNaN(to)) options.timeout_ms = to;
+  if (!isNaN(rt)) options.retries = rt;
+  if (!isNaN(rps) && rps > 0) options.rate_limit_rps = rps;
+  if ($("#oUnsafe").checked) options.allow_unsafe_methods = true;
+  const body = {
+    name: $("#rName").value.trim() || ("console-" + Date.now()),
+    baseline_mode: $("#rMode").value,
+    candidate_target_id: cand, policy_id: pol, policy_version: policyVersion,
+    gate, options,
+  };
+  if (body.baseline_mode === "target") {
+    if (!$("#rBase").value) { toast("target 模式需要选择基线目标", true); return; }
+    body.baseline_target_id = $("#rBase").value;
+  }
+  const picked = Array.from($("#rCases").selectedOptions).map(o => o.value);
+  if (picked.length) body.case_ids = picked;
+  else {
+    const f = {};
+    const s = $("#fRunSource").value.trim(), p = $("#fRunPrefix").value.trim(), l = parseInt($("#fRunLimit").value, 10);
+    if (s) f.source = s;
+    if (p) f.path_prefix = p;
+    if (!isNaN(l)) f.limit = l;
+    body.filter = f;
+  }
+  try {
+    const r = await api("/api/v1/runs", { method: "POST", body });
+    toast("已创建运行 " + r.run.id);
+    openRun(r.run.id);
+  } catch (e) { toast(e.message, true); }
+}
+function openRun(id) {
+  S.runId = id;
+  S.resultCaseId = null;
+  S.runFilter = "";
+  setHash("runs/" + encodeURIComponent(id));
+  if (S.tab !== "runs") $$("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === "runs"));
+  S.tab = "runs";
+  renderRunDetail(id);
+}
+function backToRuns() {
+  S.runId = null;
+  setHash("runs");
+  renderRuns();
+}
+
+/* ------------------------------------------------------------------ */
+/* 运行详情                                                            */
+/* ------------------------------------------------------------------ */
+async function renderRunDetail(id) {
+  const r = await api("/api/v1/runs/" + encodeURIComponent(id));
+  setConnected(true, "已连接");
+  const [res, cls] = await Promise.all([
+    api(`/api/v1/runs/${encodeURIComponent(id)}/results?limit=200`),
+    api(`/api/v1/runs/${encodeURIComponent(id)}/clusters`),
+  ]);
+  S.runs = [r];
+  let detailHtml = '<div class="empty">点击结果行查看逐条差异</div>';
+  if (S.resultCaseId) {
+    try { detailHtml = await resultDetailHtml(id, S.resultCaseId); } catch (e) { detailHtml = `<div class="empty">${esc(e.message)}</div>`; }
+  }
+  const gate = r.latest_gate;
+  const verdict = r.verdict || (r.status === "queued" ? "待执行" : "评估中");
+  const reasons = gate ? gate.reasons || [] : [];
+  const metrics = gate ? gate.metrics || {} : {};
+  const reasonHtml = reasons.length ? reasons.map(x => `<div><code>${esc(x.code)}</code> ${x.actual != null ? `实际 ${esc(typeof x.actual === "number" ? pct(x.actual) : x.actual)}，阈值 ${esc(x.threshold != null ? (typeof x.threshold === "number" && x.threshold <= 1 ? pct(x.threshold) : x.threshold) : "—")}` : esc(x.message || "")}</div>`).join("") : '<div class="muted">无触发原因</div>';
+  const clusterHtml = cls.items.map(c => {
+    const dec = c.triage.decision || "open";
+    const paths = (c.paths || []).map(p => `<span class="chip">${esc(p)}</span>`).join(" ");
+    const kinds = (c.kinds || []).map(k => `<span class="chip">${esc(k)}</span>`).join(" ");
+    return `<div class="panel tight" style="margin-bottom:9px">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span class="mono" style="font-weight:700">#${esc(c.fingerprint)}</span>
+        ${badge(dec, dec)}
+        <span class="muted" style="font-size:12px">${esc(c.case_count)} 条案例</span>
+        <span class="spacer" style="flex:1"></span>
+        <span class="muted" style="font-size:12px">${esc(c.triage.reason || "")}</span>
+      </div>
+      <div style="margin-top:6px">${paths || '<span class="muted">无 JSON 路径</span>'}</div>
+      <div style="margin-top:4px">${kinds}</div>
+      ${dec !== "open" ? `<div class="hint">最近判定：${esc(c.triage.actor || "")} · ${fmtTime(c.triage.updated_at)}</div>` : ""}
+      <div class="triage-row">
+        <select id="dec-${esc(c.fingerprint)}" class="i" style="width:auto;min-width:105px;padding:5px 7px;font-size:12px">
+          ${["expected","noise","bug","open"].map(x => `<option value="${x}" ${x === dec ? "selected" : ""}>${x}</option>`).join("")}
+        </select>
+        <input id="rsn-${esc(c.fingerprint)}" class="i" placeholder="判定理由（必填，1..500 字符）" value="${esc(c.triage.reason || "")}">
+        <label class="hint" title="将本聚类的 JSON 差异路径并入策略最新版本的 ignore_paths"><input type="checkbox" id="prm-${esc(c.fingerprint)}"> 提升到策略</label>
+        <button class="btn mini" onclick="triage('${esc(r.id)}','${esc(c.fingerprint)}')">提交判定</button>
+      </div>
+    </div>`;
+  }).join("") || '<div class="empty">没有差异聚类（全部匹配或全部跳过）</div>';
+
+  $("#view").innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+      <button class="btn ghost mini" onclick="backToRuns()">← 返回运行列表</button>
+      <h1 style="margin:0">${esc(r.name)}</h1>
+      ${badge(r.status, r.status)}
+      <span class="mono muted" style="font-size:12px">${esc(r.id)}</span>
+    </div>
+    <div class="sub">策略 <code>${esc(r.policy.policy_id)}@v${esc(r.policy.version)}</code> · spec 摘要 <code>${shortSha(r.policy.spec_sha)}</code> · 清单摘要 <code>${shortSha(r.manifest_sha)}</code> · 基线模式 <b>${esc(r.baseline_mode)}</b></div>
+    <div class="verdict-banner ${esc(String(verdict).toLowerCase())}">
+      <div class="v">${esc(String(verdict).toUpperCase())}</div>
+      <div class="reasons">${reasonHtml}
+        <div class="hint" style="margin-top:4px">覆盖 ${metrics.coverage != null ? pct(metrics.coverage) : "—"}（${esc(metrics.executed == null ? "—" : metrics.executed)}/${esc(metrics.total == null ? "—" : metrics.total)}） · 有效差异率 ${metrics.mismatch_ratio != null ? pct(metrics.mismatch_ratio) : "—"} · 错误率 ${metrics.error_ratio != null ? pct(metrics.error_ratio) : "—"}</div>
+      </div>
+      <div class="spacer" style="flex:1"></div>
+      <div class="nowrap">
+        ${(r.status === "queued" || r.status === "running") ? `<button class="btn danger mini" onclick="cancelRun('${esc(r.id)}')">取消运行</button>` : `<button class="btn ghost mini" onclick="evaluateGate('${esc(r.id)}')">重新评估门禁</button>`}
+      </div>
+    </div>
+    <div class="cards">
+      <div class="card"><div class="k">匹配 match</div><div class="v" style="color:var(--green)">${esc(r.counts.matched)}</div><div class="h">零差异</div></div>
+      <div class="card"><div class="k">差异 mismatch</div><div class="v" style="color:var(--red)">${esc(r.counts.mismatched)}</div><div class="h">已聚类 ${esc(r.clusters.total)} 组</div></div>
+      <div class="card"><div class="k">错误 error</div><div class="v" style="color:var(--amber)">${esc(r.counts.error)}</div><div class="h">超时/连接/过大</div></div>
+      <div class="card"><div class="k">跳过 skipped</div><div class="v">${esc(r.counts.skipped)}</div><div class="h">截断/篡改/熔断/取消</div></div>
+      <div class="card"><div class="k">熔断器</div><div class="v">${r.breaker.open ? "打开" : "关闭"}</div><div class="h">${esc(r.breaker.reason || "候选侧错误率未达阈值")}</div></div>
+    </div>
+    <div class="row">
+      <div class="col panel">
+        <h2>运行参数与快照</h2>
+        <dl class="kv">
+          <dt>候选目标</dt><dd>${esc(r.candidate_target.name || "")} · <span class="mono">${esc(r.candidate_target.base_url || "")}</span>（v${esc(r.candidate_target.version)}）</dd>
+          <dt>基线目标</dt><dd>${r.baseline_target ? `${esc(r.baseline_target.name || "")} · <span class="mono">${esc(r.baseline_target.base_url || "")}</span>` : '<span class="muted">录制基线</span>'}</dd>
+          <dt>门禁阈值</dt><dd class="mono">${esc(JSON.stringify(r.gate))}</dd>
+          <dt>执行选项</dt><dd class="mono">${esc(JSON.stringify(r.options))}</dd>
+          <dt>数据集</dt><dd class="mono">${esc(JSON.stringify(r.dataset_filter))}</dd>
+          <dt>时间</dt><dd>创建 ${fmtTime(r.created_at)} · 开始 ${fmtTime(r.started_at)} · 结束 ${fmtTime(r.finished_at)}</dd>
+        </dl>
+      </div>
+      <div class="col panel">
+        <h2>门禁评估历史（只追加）</h2>
+        <table>
+          <thead><tr><th class="fit">#</th><th class="fit">结论</th><th class="fit">触发</th><th>原因</th><th class="fit">时间</th></tr></thead>
+          <tbody>${(r.gate_history || []).slice().reverse().map(h => `<tr>
+            <td class="fit">${esc(h.seq)}</td><td class="fit">${verdictBadge(h.verdict)}</td>
+            <td class="fit">${esc(h.trigger === "auto" ? "自动（收尾）" : "人工重评")}</td>
+            <td class="mono" style="font-size:11.5px">${esc((h.reasons || []).map(x => x.code).join(", ") || "—")}</td>
+            <td class="fit">${fmtTime(h.created_at)}</td></tr>`).join("") || '<tr><td colspan="5"><div class="empty">运行尚未结束，暂无评估</div></td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h2>差异聚类与人工判定</h2><div class="spacer"></div><span class="hint">判定为 expected / noise 的差异会在门禁中豁免；bug / open 仍计入差异率。人工判定不会改写历史结论，需要点击「重新评估门禁」。</span></div>
+      ${clusterHtml}
+    </div>
+    <div class="split">
+      <div class="panel scroll">
+        <div class="panel-head"><h2>逐条结果</h2><div class="spacer"></div>
+          <select id="resFilter" class="i" style="width:auto" onchange="setRunFilter(this.value)">
+            <option value="">全部状态</option>${["match","mismatch","error","skipped"].map(s => `<option value="${s}" ${S.runFilter === s ? "selected" : ""}>${s}</option>`).join("")}
+          </select>
+        </div>
+        <table>
+          <thead><tr><th>案例</th><th class="fit">状态</th><th>路径</th><th class="fit">状态码</th><th class="fit">候选耗时</th><th class="fit">差异数</th><th class="fit">判定/错误</th></tr></thead>
+          <tbody>${(S.runFilter ? res.items.filter(x => x.status === S.runFilter) : res.items).map(x => `
+            <tr class="clickable" onclick="openResult('${esc(x.case_id)}')">
+              <td class="mono">${esc(x.case_key || x.case_id)}<div class="muted" style="font-size:11px">${esc(x.source || "")}</div></td>
+              <td class="fit">${badge(x.status, x.status)}</td>
+              <td class="mono">${esc(x.path || "—")}${x.query ? "?" + esc(x.query) : ""}</td>
+              <td class="fit">${esc(x.baseline_status == null ? "—" : x.baseline_status)} → ${esc(x.candidate_status == null ? "—" : x.candidate_status)}</td>
+              <td class="fit">${fmtMs(x.candidate_ms)}</td>
+              <td class="fit">${x.diff_count != null ? esc(x.diff_count) : "—"}</td>
+              <td class="fit">${x.error_kind ? badge(x.error_kind, "error") : (x.triage_decision ? badge(x.triage_decision, x.triage_decision) : "")}</td>
+            </tr>`).join("") || `<tr><td colspan="7"><div class="empty">暂无结果${(r.status === "queued" || r.status === "running") ? "，等待回放工人执行…" : ""}</div></td></tr>`}</tbody>
+        </table>
+        ${(r.status === "queued" || r.status === "running") ? '<div class="hint" style="margin-top:8px">运行进行中，页面会自动刷新。</div>' : ""}
+      </div>
+      <div class="panel" id="resultDetail">${detailHtml}</div>
+    </div>`;
+  const sel = $("#resFilter");
+  if (sel) sel.value = S.runFilter || "";
+  if (r.status === "queued" || r.status === "running") scheduleRefresh(1200);
+}
+function openResult(caseId) {
+  S.resultCaseId = caseId;
+  renderRunDetail(S.runId);
+}
+function setRunFilter(v) { S.runFilter = v; renderRunDetail(S.runId); }
+async function resultDetailHtml(runId, caseId) {
+  const d = await api(`/api/v1/runs/${encodeURIComponent(runId)}/results/${encodeURIComponent(caseId)}`);
+  const diffs = d.diffs || [];
+  const diffHtml = diffs.map(x => `
+    <div class="diff-item">
+      <div class="path">${esc(x.path)} <span class="kind">${esc(x.kind)}</span></div>
+      ${x.message ? `<div class="muted" style="font-size:12px">${esc(x.message)}</div>` : ""}
+      <div class="vals">
+        <div><div class="muted" style="font-size:10.5px">基线 baseline</div><pre class="mono">${esc(x.baseline === undefined ? "（缺失）" : JSON.stringify(x.baseline))}</pre></div>
+        <div><div class="muted" style="font-size:10.5px">候选 candidate</div><pre class="mono">${esc(x.candidate === undefined ? "（缺失）" : JSON.stringify(x.candidate))}</pre></div>
+      </div>
+    </div>`).join("");
+  const err = d.error ? `<div class="diff-item" style="border-left-color:#f59e0b"><div class="path" style="color:#92400e">${esc(d.error.side)} · ${esc(d.error.kind)}</div><div style="font-size:12px">${esc(d.error.message || "")}</div></div>` : "";
+  return `
+    <div class="panel-head"><h2 class="mono">${esc(d.case && d.case.case_key ? d.case.case_key : caseId)}</h2><div class="spacer"></div>${badge(d.status, d.status)}</div>
+    <dl class="kv">
+      <dt>路径</dt><dd class="mono">${esc(d.case ? d.case.method + " " + (d.case.path || "") + (d.case.query ? "?" + d.case.query : "") : "—")}</dd>
+      <dt>状态码</dt><dd>${esc(d.baseline_status == null ? "—" : d.baseline_status)} → ${esc(d.candidate_status == null ? "—" : d.candidate_status)}</dd>
+      <dt>耗时</dt><dd>基线 ${fmtMs(d.baseline_ms)} · 候选 ${fmtMs(d.candidate_ms)}</dd>
+      <dt>差异数</dt><dd>${esc(d.diff_count)}${d.truncated ? "（已截断，超过 max_diffs）" : ""}</dd>
+      <dt>聚类指纹</dt><dd class="mono">${d.fingerprint ? "#" + esc(d.fingerprint) : "—"}</dd>
+      <dt>响应摘要</dt><dd class="mono muted">基线 ${shortSha(d.baseline_sha)} → 候选 ${shortSha(d.candidate_sha)}</dd>
+    </dl>
+    ${d.cluster ? `<div class="tag-line" style="margin-top:8px">${badge(d.cluster.triage.decision, d.cluster.triage.decision)} <span class="muted" style="font-size:12px">${esc(d.cluster.triage.reason || "")}</span></div>` : ""}
+    ${err}
+    ${diffHtml || '<div class="empty">无差异（或结果为跳过/错误）</div>'}
+    ${d.case ? `<details><summary>查看案例快照（请求/基线响应预览）</summary>
+      <h3>请求体</h3><pre class="mono" style="font-size:11.5px">${esc(d.case.request_body_preview || "（空）")}</pre>
+      <h3>基线响应体</h3><pre class="mono" style="font-size:11.5px">${esc(d.case.baseline_body_preview || "（空）")}</pre>
+    </details>` : ""}`;
+}
+async function triage(runId, fp) {
+  const decision = $("#dec-" + fp).value;
+  const reason = $("#rsn-" + fp).value.trim();
+  const promote = $("#prm-" + fp).checked;
+  if (!reason) { toast("请填写判定理由", true); return; }
+  try {
+    const r = await api(`/api/v1/runs/${encodeURIComponent(runId)}/clusters/${encodeURIComponent(fp)}/triage`, {
+      method: "POST", body: { decision, reason, promote_to_policy: promote },
+    });
+    let msg = `聚类 #${fp} 已判定为 ${decision}`;
+    if (r.promoted) msg += `，已生成策略 v${r.promoted.version}（新增 ${r.promoted.added_ignore_paths.length} 条忽略路径）`;
+    toast(msg);
+    await renderRunDetail(runId);
+  } catch (e) { toast(e.message, true); }
+}
+async function evaluateGate(runId) {
+  try {
+    const r = await api(`/api/v1/runs/${encodeURIComponent(runId)}/gate/evaluate`, { method: "POST", body: {} });
+    toast(`门禁重评：${r.verdict}`);
+    await renderRunDetail(runId);
+  } catch (e) { toast(e.message, true); }
+}
+async function cancelRun(runId) {
+  if (!confirm("确认取消该回放运行？queued 作业将直接跳过，leased 作业返回时结果会被丢弃。")) return;
+  try {
+    await api(`/api/v1/runs/${encodeURIComponent(runId)}/cancel`, { method: "POST", body: {} });
+    toast("运行已取消");
+    await renderRunDetail(runId);
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ------------------------------------------------------------------ */
+/* 审计与巡检                                                          */
+/* ------------------------------------------------------------------ */
+async function renderAudit() {
+  const [d, v] = await Promise.all([
+    api("/api/v1/audit?limit=200"),
+    api("/api/v1/audit/verify"),
+  ]);
+  setConnected(true, "已连接");
+  const rows = d.items.slice().reverse().map(a => `
+    <tr>
+      <td class="fit">${esc(a.seq)}</td>
+      <td class="fit">${fmtTime(a.ts)}</td>
+      <td class="fit">${esc(a.actor)}</td>
+      <td class="fit"><span class="chip">${esc(a.action)}</span></td>
+      <td class="mono">${esc(a.target)}</td>
+      <td class="mono muted" style="font-size:11.5px">${shortSha(a.prev_hash)} → ${shortSha(a.hash)}</td>
+    </tr>`).join("");
+  $("#view").innerHTML = `
+    <h1>审计日志</h1>
+    <div class="sub">审计条目只追加并以哈希链串联：<code>hash = sha256(prev_hash | ts | actor | action | target | detail_json)</code>。运行、策略、目标、判定、门禁、取消与摄入均入链。</div>
+    <div class="panel tight">
+      <div class="toolbar">
+        <span>哈希链校验：${v.ok ? badge("通过", "pass") : badge("断链", "fail")} 已校验 ${esc(v.checked)} / ${esc(v.total)} 条${v.broken_at != null ? `，断裂于 #${esc(v.broken_at)}（${esc(v.reason || "")}）` : ""}</span>
+        <span class="spacer" style="flex:1"></span>
+        <button class="btn ghost mini" onclick="renderAudit()">刷新</button>
+      </div>
+    </div>
+    <div class="panel scroll">
+      <table>
+        <thead><tr><th class="fit">#</th><th class="fit">时间</th><th class="fit">操作者</th><th class="fit">动作</th><th>对象</th><th class="fit">链哈希</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="6"><div class="empty">暂无审计条目</div></td></tr>'}</tbody>
+      </table>
+    </div>`;
+}
+async function renderVerify() {
+  setConnected(true, "已连接");
+  $("#view").innerHTML = `
+    <h1>完整性巡检</h1>
+    <div class="sub">巡检覆盖：审计哈希链、内容块解压与 sha256、策略规范化一致性、案例重组摘要、运行清单与计数、门禁最新结论、聚类计数与差异结构。任何一项不一致都会返回 <code>ok=false</code>。</div>
+    <div class="panel">
+      <button class="btn" onclick="runVerify()">执行全量巡检</button>
+      <div id="verifyOut" style="margin-top:12px"><div class="empty">点击按钮调用 GET /api/v1/admin/verify</div></div>
+    </div>`;
+}
+async function runVerify() {
+  try {
+    const r = await api("/api/v1/admin/verify");
+    const errs = r.errors || [];
+    const counts = Object.entries(r.counts || {}).map(([k, v]) => `<span class="chip">${esc(k)}: ${esc(v)}</span>`).join(" ");
+    $("#verifyOut").innerHTML = `
+      <div class="verdict-banner ${r.ok ? "pass" : "fail"}">
+        <div class="v">${r.ok ? "OK" : "FAILED"}</div>
+        <div class="reasons">${r.ok ? "所有一致性检查通过" : `${errs.length} 项异常`}
+          <div class="hint" style="margin-top:4px">审计链：${r.audit && r.audit.ok ? "有效" : "断链"}（${esc(r.audit ? r.audit.checked : 0)} 条）</div>
+        </div>
+      </div>
+      <div class="tag-line">${counts}</div>
+      ${errs.length ? errs.map(e => `<div class="diff-item"><div class="path">${esc(e.code)}</div><div style="font-size:12px" class="mono">${esc(e.detail)}</div></div>`).join("") : ""}`;
+  } catch (e) { toast(e.message, true); }
+}
+
+/* ------------------------------------------------------------------ */
+/* 事件绑定与启动                                                      */
+/* ------------------------------------------------------------------ */
+$("#tabs").addEventListener("click", ev => {
+  const btn = ev.target.closest("button[data-tab]");
+  if (!btn) return;
+  const tab = btn.dataset.tab;
+  S.runId = null; S.resultCaseId = null; S.runFilter = "";
+  if (tab !== "cases") S.caseId = null;
+  setHash(tab === "runs" ? "runs" : tab);
+  loadTab(tab);
+});
+$("#connectBtn").addEventListener("click", async () => {
+  S.token = $("#token").value.trim();
+  localStorage.setItem("refract_token", S.token);
+  S.runId = null; S.caseId = null;
+  parseHash();
+  await loadTab(S.tab);
+});
+$("#token").addEventListener("keydown", ev => { if (ev.key === "Enter") $("#connectBtn").click(); });
+window.addEventListener("hashchange", () => {
+  S.runId = null; S.caseId = null; S.resultCaseId = null;
+  parseHash();
+  $$("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === S.tab));
+  loadTab(S.tab);
+});
+(function init() {
+  const qs = new URLSearchParams(location.search);
+  if (qs.get("token")) S.token = qs.get("token");
+  $("#token").value = S.token;
+  parseHash();
+  $$("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.tab === S.tab));
+  if (S.token) loadTab(S.tab);
+  else { setConnected(false, "未连接"); loadTab(S.tab); }
+})();
+</script>
+</body>
+</html>

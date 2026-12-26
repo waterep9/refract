@@ -1,0 +1,28 @@
+services:
+  refract:
+    build: .
+    image: refract:local
+    container_name: refract
+    ports:
+      - "8080:8080"
+    environment:
+      REFRACT_DB: /data/refract.db
+      REFRACT_WORKERS: "1"
+      REFRACT_WORKER_THREADS: "2"
+      # 出站回放白名单：容器内演示上游也在本机，默认只允许回环主机。
+      # 需要回放其他主机时显式追加主机名（不允许 *）。
+      REFRACT_ALLOWED_TARGET_HOSTS: "127.0.0.1,localhost,::1"
+      REFRACT_RATE_CAPACITY: "2400"
+      REFRACT_RATE_REFILL: "1200"
+    volumes:
+      - refract-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=2)"]
+      interval: 15s
+      timeout: 3s
+      start_period: 10s
+      retries: 5
+
+volumes:
+  refract-data:
